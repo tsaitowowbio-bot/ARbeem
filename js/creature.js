@@ -47,6 +47,11 @@ const CR_FORM = {
   bird:    { nodes: 26, gap: 8,   wide: 12, head: 40, swim: 4,  swimK: 0.5,  len: 118, eye: 0.03,  melt: -0.12, drift: 0.9 },      // 鳥：はばたいて飛ぶ
   wolf:    { nodes: 28, gap: 8,   wide: 16, head: 44, swim: 5,  swimK: 0.5,  len: 195, eye: 0.02,  melt: -0.02, drift: 0.6, bob: 0.03 },    // 狼：4 本の足で駆ける
   fish:    { nodes: 26, gap: 8,   wide: 13, head: 40, swim: 6,  swimK: 0.5,  len: 145, eye: 0.03,  melt: -0.08, drift: 0.7 },      // 魚：尾を振って泳ぐ
+  // 生き物でない姿（shot.js で描く）。len：姿の長さ（矢・弾）・大きさ（刃・群れ）、aura：気配（粒）の多さの倍率。節は、うしろへ流れる光の筋になる
+  arrow:   { shot: true, nodes: 22, gap: 9, wide: 3, head: 0, swim: 0, swimK: 0, len: 190, aura: 0.5 },
+  bullet:  { shot: true, nodes: 20, gap: 9, wide: 3, head: 0, swim: 0, swimK: 0, len: 100, aura: 0.5 },
+  blade:   { shot: true, nodes: 18, gap: 8, wide: 4, head: 0, swim: 0, swimK: 0, len: 120, aura: 0.7 },
+  swarm:   { shot: true, nodes: 14, gap: 8, wide: 4, head: 0, swim: 0, swimK: 0, len: 110, aura: 0.6 },
 };
 const CREATURE_FORMS = Object.keys(CR_FORM);
 
@@ -107,6 +112,7 @@ function crAt(c, tau, o){
 function crWide(form, s){
   if (form === 'serpent') return s < 0.12 ? 0.78 + 0.22 * (s / 0.12) : 0.05 + 0.95 * Math.pow(1 - (s - 0.12) / 0.88, 0.7);
   if (form === 'orb') return Math.pow(1 - s, 1.25);
+  if (CR_FORM[form].shot) return 1 - s;
   return Math.pow(1 - s, 0.85) * (s < 0.12 ? 0.45 + 4.6 * s : 1);       // ポリゴンの姿：体のうしろに流れる、光の尾の太さ
 }
 // 節を並べる：頭から順に、頭が通ったあとを一定の間隔でさかのぼる
@@ -273,7 +279,7 @@ function spawnCreature(spec, n, rarity, t){
   const a = proj(BEAM_Z0), b = proj(Z1), hc = E.hot, gold = rarity >= 2;
   const mesh = f.len ? crMesh(form) : null;
   crt = { spec, n, rare: rarity, t0: t, last: t, dt: 0, dur, mesh, z: BEAM_Z0, arrived: false, end: 0, hit: false, dir: anchorDir,
-    form, f, el, E, motion, v, hue, U, sz: CR_SIZE_RARE[rarity] * CR_SIZE_N[n - 1], slim: n === 1 ? 0.8 : 1, aura: CR_AURA_RARE[rarity] * CR_AURA_N[n - 1],
+    form, f, el, E, motion, v, hue, U, sz: CR_SIZE_RARE[rarity] * CR_SIZE_N[n - 1], slim: n === 1 ? 0.8 : 1, aura: CR_AURA_RARE[rarity] * CR_AURA_N[n - 1] * (f.aura || 1),
     N: mesh ? f.nodes : Math.min(CR_NMAX, Math.round(f.nodes * (n === 1 ? 0.85 : 1)) + rarity * 2), L0: Math.max(60, Math.hypot(b[0] - a[0], b[1] - a[1])),
     ex: 0, ey: -1, tx: 0, ty: 0, vEnd: 200, em: 0, emT: 1, eatT: 0.97,
     col: { rim: crHsl(hue + E.rim[0], E.rim[1], E.rim[2]), fill: crHsl(hue + E.fill[0], E.fill[1], E.fill[2]), hot: crHsl(hue + hc[0], hc[1], hc[2]),
@@ -364,6 +370,7 @@ function crPaint(c, a, px, fillK, underK, lw){
 function crDrawBody(c, t, a, el){
   const i0 = crI0, i1 = crI1, n = i1 - i0, E = c.E, S = c.spr, f = c.f, m = c.U * c.sz;
   if (n < 1) return;
+  if (f.shot){ shDraw(c, t, a, el); return; }               // 生き物でない姿（shot.js）
   const ha = c.hit && c.end ? a * Math.max(0, 1 - el / 0.1) : a;      // 命中のあと、頭はすぐ消える（体は的へ流れこむ）
   // 頭の向き
   const j = Math.min(i1 - 1, i0 + 2); let hx = crX[i0] - crX[j], hy = crY[i0] - crY[j]; const hl = Math.hypot(hx, hy);

@@ -48,6 +48,13 @@ const FL_FORM = {
   fish:    { dpsi: 0.7, qw: 0.6, flex: 0.5, bank: 0.25, flap: 'swim' },
   serpent: { dpsi: 0.1, flex: 1.0,  bank: 0,    flap: 'none' },
   orb:     { dpsi: 0.2, flex: 1.0,  bank: 0,    flap: 'none' },
+  // 生き物でない姿（shot.js）：bend＝ふくらみの強さの倍率（小さいほど、まっすぐ）、lead＝FL_LEAD の代わり、
+  //   dur＝秒数（速さがふつうのとき。動きの型によらない）、wt＝速さの配り方（FL_WT の代わり）、slow＝緩急（FL_SLOW の代わり）、
+//   from＝出口を、陣の芯から横・上へずらす量（まっすぐ飛ぶ姿が、視線に重なって縮んで見えないように。横は、種で決まる左右）
+  arrow:   { from: [0.32, -0.3], dpsi: 1.0, bend: 0.2, lead: 0, flex: 1, bank: 0, flap: 'none', dur: 0.8,  wt: [[0, 2.4], [0.25, 1.6], [1, 1.0]] },        // 矢：放たれた瞬間がいちばん速い。ごく浅い弧
+  bullet:  { from: [0.22, -0.25], dpsi: 0.6, bend: 0.05, lead: 0, flex: 1, bank: 0, flap: 'none', dur: 0.46, wt: [[0, 1], [1, 1]], slow: [[0.015, 0.2, 0.14]] },      // 弾：いちばん速く、まっすぐ。出た直後だけ、ぐっとゆっくり
+  blade:   { from: [0.1, -0.1], dpsi: 0.3, bend: 0.45, lead: 0, flex: 1, bank: 0, flap: 'none', dur: 1.0,  wt: [[0, 1.3], [0.4, 1.0], [1, 1.6]] },        // 刃：回りながら、浅い弧
+  swarm:   { dpsi: 0.3, bend: 0.6,  lead: 0, flex: 1, bank: 0, flap: 'none', dur: 1.2,  wt: [[0, 1.5], [0.35, 0.8], [1, 2.6]] },        // 群れ：広がってから、的へ集まる
 };
 // 速さの配り方：飛行時間の割合 → 速さ（相対）。姿の間は、ゆっくり大きく → 光の玉で、ぐんと
 const FL_WT = [[0, 0.6], [0.3, 0.58], [0.52, 0.9], [0.7, 2.0], [0.86, 3.4], [1, 4.0]];
@@ -74,6 +81,7 @@ const flPlat = w => w <= 0 || w >= 1 ? 0 : flSm(w / 0.3) * (1 - flSm((w - 0.55) 
 
 // 着くまでの秒数（演出の時計で）
 function flDur(form, motion, speed){
+  const fm = FL_FORM[form]; if (fm && fm.dur) return fm.dur * (speed > 0 ? 0.85 : speed < 0 ? 1.2 : 1);
   const m = FL_MO[motion] || FL_MO.homing, d = m.dur * (speed > 0 ? 0.88 : speed < 0 ? 1.12 : 1) * FL_DUR_K;
   return Math.max(FL_DUR_LIM[0], Math.min(FL_DUR_LIM[1], d)) * (form === 'dragon' ? FL_DUR_DRAGON : 1);
 }
@@ -93,15 +101,15 @@ function flEase(w){ const e = 0.25, k = 1 / (1 - e); return w < e ? k * w * w / 
 
 // ---- 速さと時計 ----
 // 速さ（相対）を、飛行時間の割合 τ で
-function flWBase(tau){
-  const P = FL_WT; if (tau <= 0) return P[0][1];
+function flWBase(tau, P){
+  if (tau <= 0) return P[0][1];
   for (let i = 1; i < P.length; i++) if (tau <= P[i][0]){ const w = (tau - P[i - 1][0]) / (P[i][0] - P[i - 1][0]); return P[i - 1][1] + (P[i][1] - P[i - 1][1]) * flSm(w); }
   return P[P.length - 1][1];
 }
 // 竜（輪あり）は、見かけの速さ r を決めて、時計の遅れで割る
-function flW(tau, lp){
+function flW(tau, lp, wt = FL_WT){
   if (lp && lp.r){ const [A, B, C] = flLoopShape(lp, tau); return (lp.r[0] * A + lp.r[1] * B + lp.r[2] * C) / flLoopClock(lp, tau); }
-  return flWBase(tau);
+  return flWBase(tau, wt);
 }
 // 竜：輪の間の時計の進み方（輪に入ると FL_LOOP_SLOW へ落とし、輪の終わりで、すっと戻す）
 function flLoopClock(lp, tau){ return 1 - (1 - FL_LOOP_SLOW) * flSm((tau - lp.ta) / 0.06) * (1 - flSm((tau - lp.tb + 0.02) / 0.08)); }
@@ -110,7 +118,7 @@ function flLoopShape(lp, tau){ const A = 1 - flSm((tau - lp.ta + 0.03) / 0.06), 
 // 緩急：演出の時計の進み方（発射からの時刻 tl。演出の時計で）
 function flTempoAt(c, tl){
   let k = 1;
-  for (const [a, d, m] of FL_SLOW){ const w = (tl - a) / d; if (w > 0 && w < 1) k = Math.min(k, 1 - (1 - m) * flPlat(w)); }
+  for (const [a, d, m] of c.fl.fm.slow || FL_SLOW){ const w = (tl - a) / d; if (w > 0 && w < 1) k = Math.min(k, 1 - (1 - m) * flPlat(w)); }
   const lp = c.fl.P.lp; if (lp && lp.r) k *= flLoopClock(lp, tl / c.dur);      // 竜：輪の間も、ゆっくり
   return k;
 }
@@ -124,7 +132,7 @@ function flShown(mt, x){ if (mt <= 0) return 1; if (mt >= 1) return 0; const d =
 // o：{ eX, eY, eD（舞台の向き。空間の単位ベクトル）, up（世界の上）, P0, P1（空間の点）, side, mo, fm, Lb, T, lim（画面の端）, play, loop }
 // 返す物：道のりの表（位置・前・上・右・曲がり・バンク）と、時間の表（道のり・速さ）
 function flBuildPath(o){
-  const V = flV, { eX, eY, P0, P1, side, mo, fm, Lb, T } = o;
+  const V = flV, { eX, eY, P0, P1, side, mo, fm, Lb, T } = o, wt = fm.wt || FL_WT, kb = fm.bend || 1, lead = fm.lead != null ? fm.lead : FL_LEAD;
   const L01 = V.len(V.add(P1, P0, -1)), ch = V.norm(V.add(P1, P0, -1));        // ch：出口から的へ、まっすぐの向き（ふくらみは、これを基準に）
   let N = null;                                                         // 狼：坂の面の法線（出口と的を通り、横 eX を含む面）
   if (fm.plane){ N = V.norm(V.cross(V.add(P1, P0, -1), eX)); if (V.dot(N, eY) < 0) N = V.mul(N, -1); }
@@ -133,17 +141,17 @@ function flBuildPath(o){
   //   条件：曲がりの半径 ≥ 体長の FL_RMIN 倍。点数：視線と進む向きが 30° 以上の時間の割合 ＋ 背中の側から見える時間 − 画面の外に頭が出ている時間
   //         − 型の形からの離れ ＋ 光の玉になる時刻に、的から離れていること（竜は、輪を描ける所で、進む向きが視線から外れていること）
   const NU = 48, SF = [0];
-  for (let i = 1; i <= NU; i++){ let a = 0; for (let k = 0; k < 8; k++) a += flW((i - 1 + (k + 0.5) / 8) / NU) / 8; SF.push(SF[i - 1] + a); }
+  for (let i = 1; i <= NU; i++){ let a = 0; for (let k = 0; k < 8; k++) a += flW((i - 1 + (k + 0.5) / 8) / NU, null, wt) / 8; SF.push(SF[i - 1] + a); }
   for (let i = 0; i <= NU; i++) SF[i] /= SF[NU];                                     // 時刻 i/NU に、道のりのどれだけ進んでいるか
   const Xp = V.norm(V.add(eX, ch, -V.dot(eX, ch))), Yp = V.cross(ch, Xp), Yq = V.dot(Yp, eY) < 0 ? V.mul(Yp, -1) : Yp;
   const dirAt = psi => V.add(V.mul(Xp, side * Math.cos(psi)), Yq, Math.sin(psi));
   let best = null; const top = [];
   const tryOne = (q0, q1, k0, k1, a, b) => {
     if (k0 < 0 || k1 < 0 || a < 0.15 || b < 0.15) return;
-    const T0 = inPlane(V.add(ch, dirAt(mo.psi0 + fm.dpsi + q0), k0)), T1 = inPlane(V.add(ch, dirAt(mo.psi1 + fm.dpsi + q1), -k1));
+    const T0 = inPlane(V.add(ch, dirAt(mo.psi0 + fm.dpsi + q0), k0 * kb)), T1 = inPlane(V.add(ch, dirAt(mo.psi1 + fm.dpsi + q1), -k1 * kb));
     const B1 = V.add(P0, T0, a * L01), B2 = V.add(P1, T1, -b * L01);
     const r = flScore(P0, B1, B2, P1, SF, o); r.ok = r.rMin >= FL_RMIN * Lb;
-    r.sc = r.frac + (fm.plane ? 0 : FL_BACK * r.back) - 1.5 * r.off - 0.06 * (Math.abs(k0 - mo.k0) + Math.abs(k1 - mo.k1)) - (fm.qw || 0.05) * (Math.abs(q0) + Math.abs(q1)) + (o.loop ? -3 * r.lat : FL_LEAD * Math.min(r.lead, 0.5));
+    r.sc = r.frac + (fm.plane ? 0 : FL_BACK * r.back) - 1.5 * r.off - 0.06 * (Math.abs(k0 - mo.k0) + Math.abs(k1 - mo.k1)) - (fm.qw || 0.05) * (Math.abs(q0) + Math.abs(q1)) + (o.loop ? -3 * r.lat : lead * Math.min(r.lead, 0.5));
     if (o.loop && r.ok){ r.B = [B1, B2]; r.k = [k0, k1, q0, q1]; r.a = a; r.b = b; top.push(r); }
     if (!best || (r.ok && (!best.ok || r.sc > best.sc)) || (!r.ok && !best.ok && r.rMin > best.rMin)){ r.k = [k0, k1, q0, q1]; r.a = a; r.b = b; r.B = [B1, B2]; best = r; }
   };
@@ -162,12 +170,12 @@ function flBuildPath(o){
   }
   if (pl && pl.kind === 'coil'){ lp = flLoopPlan(P0, best.B[0], best.B[1], P1, Lb, o); pl.plan = lp; if (!lp){ o.play = null; o.loop = false; }
     else { const po = flPostPlan(lp.pE, lp.tA, P1, Lb, o); if (po){ pl.post = po; flLoopSpeed(lp, lp.sA, lp.Ll, po.L); } else { pl.plan = lp = null; o.play = null; o.loop = false; } } }
-  else if (pl && pl.kind === 'roll'){ const F = flCumW(T); pl.u0 = flFAt(F, pl.t0); pl.u1 = flFAt(F, pl.t1); }
+  else if (pl && pl.kind === 'roll'){ const F = flCumW(); pl.u0 = flFAt(F, pl.t0); pl.u1 = flFAt(F, pl.t1); }
   const path = flSample(P0, best.B[0], best.B[1], P1, Lb, N, o.up, o.eD, o.play);
   // 時間の表：速さ w(τ)（竜の輪では、見かけの速さを時計の遅れで割ったもの）を、道のりにならして、全体で T 秒
   const nT = Math.ceil(T / FL_DT) + 2, SU = new Float32Array(nT), VU = new Float32Array(nT), iT = Math.min(nT - 1, Math.round(T / FL_DT));
   let acc = 0;
-  for (let i = 0; i < nT; i++){ const u = Math.min(1, i * FL_DT / T), w0 = flW(u, lp), w1 = flW(Math.min(1, (i + 1) * FL_DT / T), lp); SU[i] = acc; VU[i] = w0; acc += 0.5 * (w0 + w1) * FL_DT / T; }
+  for (let i = 0; i < nT; i++){ const u = Math.min(1, i * FL_DT / T), w0 = flW(u, lp, wt), w1 = flW(Math.min(1, (i + 1) * FL_DT / T), lp, wt); SU[i] = acc; VU[i] = w0; acc += 0.5 * (w0 + w1) * FL_DT / T; }
   const tot = SU[iT] || acc;
   for (let i = 0; i < nT; i++){ SU[i] = Math.min(1, SU[i] / tot) * path.L; VU[i] = VU[i] / tot * path.L / T; }
   let vMax = 0; for (let i = 0; i < nT; i++) vMax = Math.max(vMax, VU[i]);
@@ -373,7 +381,7 @@ function flVt(P, tl){ let fi = tl / FL_DT; if (fi < 0) fi = 0; if (fi > P.nT - 1
 function flSetup(c){
   const mo = FL_MO[c.motion] || FL_MO.homing, fm = FL_FORM[c.form] || FL_FORM.orb, C = c.cam0, V = flV, T = c.dur;
   const eX = C.X.slice(), eY = C.Y.slice(), eD = [-C.Z[0], -C.Z[1], -C.Z[2]];
-  const e = proj(zAt(BEAM_Z0, Z1, FL_K0)), x0 = (e[0] - W / 2) / FC, y0 = -(e[1] - H / 2) / FC;
+  const e = proj(zAt(BEAM_Z0, Z1, FL_K0)), fo = fm.from || [0, 0], x0 = (e[0] - W / 2) / FC + fo[0] * c.v.side, y0 = -(e[1] - H / 2) / FC + fo[1];
   const P0 = V.add(V.add(V.mul(eD, FL_D0), eX, x0 * FL_D0), eY, y0 * FL_D0);
   const td = V.norm(c.dir || fwd()), dd = Math.max(0.2, V.dot(td, eD)), P1 = V.mul(td, FL_D0 / FL_QE / dd);
   const Lpx = (c.f.len || c.f.nodes * c.f.gap) * c.U * c.sz * c.v.len, Lb = Lpx * FL_D0 / FC;
