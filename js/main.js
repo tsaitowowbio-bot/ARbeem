@@ -171,6 +171,7 @@ function frame(){
   // 時計を進める。rdt は実際に過ぎた秒数、dt は演出の秒数（hold の間は 0）
   const real = performance.now() / 1000; let rdt = Math.min(0.05, real - lastReal), wall = Math.min(0.25, real - lastReal); lastReal = real;
   if (self.__step != null){ rdt = wall = self.__step; self.__step = 0; }       // 自動テスト用：時計を手で進める
+  rdt *= timeScale;
   let dt = rdt; if (holdLeft > 0){ holdLeft -= rdt; dt = 0; }
   // コマ落ちが続いたら、描く細かさを 1 段下げる（重い端末でも、なめらかさを優先する）
   if (self.__step == null && phase !== 'idle'){ slowFrames = wall > 0.024 ? slowFrames + 1 : Math.max(0, slowFrames - 2);
@@ -240,7 +241,7 @@ document.getElementById('go').addEventListener('click', async () => {
   volBtn.addEventListener('click', () => { volI = (volI + 1) % 4; localStorage.setItem('arbeem-vol', volI); setVol(); });
   addEventListener('keydown', e => { if (e.target.closest && e.target.closest('#chant')) return;      // 詠唱を打っている間は、発射のキーにしない
     if (e.code === 'Space') trigger(); if (e.code === 'KeyL') load(); });
-  initChantUI();
-  addEventListener('pointermove', e => { if (hasOri || (e.target.closest && e.target.closest('button, #chant'))) return;      // ボタンや入力欄の上では、向きを変えない
+  initChantUI(); if (LAB) initLab();
+  addEventListener('pointermove', e => { if (hasOri || (e.target.closest && e.target.closest('button, #chant, #lab'))) return;      // ボタンや入力欄の上では、向きを変えない
     lookAz = (e.clientX / W - 0.5) * 2.2; lookEl = -(e.clientY / H - 0.5) * 1.2; lookBasis(); });
 });

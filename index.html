@@ -38,6 +38,14 @@
   #chant button.live{background:rgba(150,225,255,.4)}
   #chantOut{position:fixed;left:18px;right:18px;top:calc(max(14px,env(safe-area-inset-top)) + 134px);font-size:12px;
     letter-spacing:.08em;opacity:.9;text-shadow:0 0 6px #000;pointer-events:none}
+  #lab{position:fixed;left:8px;right:8px;bottom:max(14px,env(safe-area-inset-bottom));display:none;flex-wrap:wrap;gap:6px;justify-content:center}
+  body.on.lab #lab{display:flex}
+  body.lab #fire,body.lab #hud{display:none}
+  #lab select,#lab button{font-size:14px;padding:8px 10px;border-radius:999px;border:1px solid rgba(190,235,255,.6);
+    background:rgba(10,20,34,.6);color:#dff6ff;-webkit-tap-highlight-color:transparent}
+  #lab button.live{background:rgba(150,225,255,.4)}
+  #labGo{padding:8px 26px!important;border-color:#bfefff!important;box-shadow:0 0 14px rgba(150,225,255,.45)}
+  #start a{color:#bfefff;font-size:13px;letter-spacing:.08em}
   #score{position:fixed;left:14px;top:max(18px,env(safe-area-inset-top));font-size:12px;letter-spacing:.1em;
     opacity:.85;text-shadow:0 0 6px #000;pointer-events:none}
 </style>
@@ -57,26 +65,29 @@
   <button id="chantGo" type="submit">唱える</button>
 </form>
 <div id="chantOut" class="ui"></div>
+<div id="lab"></div>
 <div id="start">
   <button id="go">はじめる</button>
+  <a id="labLink" href="?lab">見本モードで開く（属性・姿を選んで撃つ）</a>
   <p>かまえていると、魔法陣が 1 枚ずつ装填されます（最大 3 枚）。<br>まわりに浮かぶ的に照準を合わせて、<br>「発射」ボタンか、声で撃ちます。<br>枚数が多いほど、当たる範囲が広がります。<br>詠唱を入れて「唱える」と、ことばに合った魔法が出ます。<br>
   <span style="opacity:.6">（パソコン：マウスで向きを変える／スペースで発射）</span><br>
   <span style="opacity:.6">声で唱えるときは、ブラウザの音声認識を使います。<br>音声が、ブラウザの提供元のサーバーに送られることがあります。</span></p>
 </div>
-<script src="js/config.js?v=13"></script>
-<script src="js/state.js?v=13"></script>
-<script src="js/fx.js?v=13"></script>
-<script src="js/circles.js?v=13"></script>
-<script src="js/audio.js?v=13"></script>
-<script src="js/beam.js?v=13"></script>
-<script src="js/aim.js?v=13"></script>
-<script src="js/backdrop.js?v=13"></script>
-<script src="js/lexicon.js?v=13"></script>
-<script src="js/chant.js?v=13"></script>
-<script src="js/models.js?v=13"></script>
-<script src="js/creature.js?v=13"></script>
-<script src="js/mesh.js?v=13"></script>
-<script src="js/chantui.js?v=13"></script>
-<script src="js/main.js?v=13"></script>
+<script src="js/config.js?v=14"></script>
+<script src="js/state.js?v=14"></script>
+<script src="js/fx.js?v=14"></script>
+<script src="js/circles.js?v=14"></script>
+<script src="js/audio.js?v=14"></script>
+<script src="js/beam.js?v=14"></script>
+<script src="js/aim.js?v=14"></script>
+<script src="js/backdrop.js?v=14"></script>
+<script src="js/lexicon.js?v=14"></script>
+<script src="js/chant.js?v=14"></script>
+<script src="js/models.js?v=14"></script>
+<script src="js/creature.js?v=14"></script>
+<script src="js/mesh.js?v=14"></script>
+<script src="js/chantui.js?v=14"></script>
+<script src="js/lab.js?v=14"></script>
+<script src="js/main.js?v=14"></script>
 </body>
 </html>
