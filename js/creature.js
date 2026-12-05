@@ -32,7 +32,8 @@ const CR_END_SEC = 0.45;                    // 着いたあと、消えきるま
 const CR_BURST_Q = 0.67;                    // 命中で散る粒の大きさ
 const CR_PMAX = 240;                        // 粒の数の上限
 const CR_NMAX = 56;                         // 体の節の数の上限
-const CR_ORB_W = 10, CR_ORB_HEAD = 34;      // 姿から光へ：光の玉の尾の太さ・玉の大きさ（px。幅 390px の画面で）
+const CR_ORB_W = 12, CR_ORB_HEAD = 44, CR_ORB_MIN = 17;      // 姿から光へ：光の玉の尾の太さ・玉の大きさ・いちばん小さいときの玉（px。幅 390px の画面で）
+const CR_ORB_GLOW = [0.2, 0.3];            // 姿から光へ：光の玉のまわりのにじみと、芯のあかりの濃さ（白く飛ばないように、ひかえめに）
 
 // ---- 姿ごとの値（長さは、幅 390px の画面で、出てきたときの px）----
 // nodes：節の数、gap：節の間隔、wide：体の太さ（半分）、head：頭の長さ、swim：体のくねりの大きさ、swimK：くねりの細かさ
@@ -466,10 +467,11 @@ function crHeadOrb(c, t, a, HS){
 // 命中：的の位置で、ひと息ふくらんで弾けて消える。はずれ：そのまま通りぬけ、小さくなって奥へ消える
 function crMeltOrb(c, t, a, el, mt, ang, i0){
   const S = c.fl, m = c.U * c.sz, spN = Math.min(1, flVt(S.P, Math.min(c.dur, t - c.t0)) / S.P.vMax), sp = c.spr;
-  let x = crX[i0], y = crY[i0], HB = Math.max(13, CR_ORB_HEAD * m * crQ[i0] * (1 + 0.25 * spN)), oa = a * flSm(mt / 0.7);
+  let x = crX[i0], y = crY[i0], HB = Math.max(CR_ORB_MIN, CR_ORB_HEAD * m * crQ[i0] * (1 + 0.25 * spN)), oa = a * flSm(mt / 0.7);
   if (c.end && c.hit){ const u = Math.min(1, el / 0.12); x = c.tx; y = c.ty; HB *= 1 + 1.4 * u; oa = (1 - u) * (1 - u); }       // 命中：的の位置で弾ける
   else if (c.end){ const e = Math.min(1, el / CR_END_SEC); HB *= 1 - 0.65 * e; }                                                  // はずれ：小さくなりながら、奥へ
-  if (oa > 0.004){ g.save(); g.translate(x, y); g.rotate(ang); g.scale(HB, HB); crHeadOrb(c, t, oa, HB); g.restore(); }
+  if (oa > 0.004){ g.save(); g.translate(x, y); g.rotate(ang); g.scale(HB, HB); crHeadOrb(c, t, oa, HB); g.restore();
+    if (c.el !== 'dark'){ crDot(sp.soft, x, y, HB * 2.3, CR_ORB_GLOW[0] * oa); crDot(sp.hot, x, y, HB * 0.5, CR_ORB_GLOW[1] * oa); } }
   if (!S.sparkT && mt >= 0.5 && c.dt > 0) S.sparkT = t;
   if (S.sparkT && !c.end){ const u = (t - S.sparkT) / 0.32; if (u < 1){ const R = HB * (1.2 + 3.4 * (1 - Math.pow(1 - u, 3))), k = Math.pow(1 - u, 1.5);
     crDot2(sp.ring, x, y, R, R, 0.6 * k * a); crDot2(sp.hot, x, y, HB * 3.2 * (1 - 0.5 * u), HB * 0.14, 0.55 * k * a); crDot2(sp.hot, x, y, HB * 0.14, HB * 2.2 * (1 - 0.5 * u), 0.45 * k * a); } }

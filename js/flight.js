@@ -57,7 +57,7 @@ const FL_MELT_W = 0.45;                // ほどけていく前線のぼかし�
 // 緩急：[始まり, 長さ, いちばん遅いときの倍率]（発射からの時刻。演出の時計で）。いちばん大きく見える間だけ、ゆっくりにして、すっと戻す
 const FL_SLOW = [[0.035, 0.085, 0.4]];
 // 遊び：鳥の横転（飛行時間の割合 t0〜t1 で 1 回転）。竜の輪の時刻（飛行時間の割合）と、その間の時計の進み方
-const FL_ROLL = [0.1, 0.32];
+const FL_ROLL = [0.02, 0.48];
 const FL_LOOP_T = [0.1, 0.6], FL_LOOP_SLOW = 0.42;
 
 // ---- 小さな道具 ----
@@ -86,8 +86,10 @@ function flPlaySpec(form, motion, side){
 // 横転の角度（道のりの割合 u で）
 function flRollAt(pl, u){
   if (u <= pl.u0 || u >= pl.u1) return 0;
-  return pl.side * TAU * flSm(((u - pl.u0) / (pl.u1 - pl.u0) - 0.12) / 0.76);
+  return pl.side * TAU * flEase((u - pl.u0) / (pl.u1 - pl.u0));
 }
+// 0 → 1。はじめと終わりの 1/4 で、なめらかに加速・減速し、間は一定の速さ（いちばん速い所が、なるべく遅くなる形）
+function flEase(w){ const e = 0.25, k = 1 / (1 - e); return w < e ? k * w * w / (2 * e) : w > 1 - e ? 1 - k * (1 - w) * (1 - w) / (2 * e) : k * (w - e / 2); }
 
 // ---- 速さと時計 ----
 // 速さ（相対）を、飛行時間の割合 τ で
