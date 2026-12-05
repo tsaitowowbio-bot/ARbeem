@@ -194,19 +194,27 @@ function flCumW(){ const n = 400, F = new Float64Array(n + 1); for (let i = 1; i
 function flFAt(F, tau){ const n = F.length - 1, x = Math.max(0, Math.min(n - 1e-6, tau * n)), i = x | 0; return F[i] + (F[i + 1] - F[i]) * (x - i); }
 // 竜：輪のあとの道すじを、作り直す。輪を出た点 pA（向き tA）から的 P1 へ、画面の上で長い距離を、一気に飛べる弧にする。
 //   この間は、体はほどけて光の玉になるので、曲がりの半径の下限は、ゆるめる（体長の 0.5 倍）。画面の中・カメラへ近づかない
+const flPX = new Float64Array(61), flPY = new Float64Array(61), flPZ = new Float64Array(61);
+const flHyp = (x, y, z) => Math.sqrt(x * x + y * y + z * z);
 function flPostPlan(pA, tA, P1, Lb, o){
   const V = flV, ex = o.eX, ey = o.eY, ed = o.eD, lim = o.lim, ch = V.add(P1, pA, -1), chn = V.norm(ch), dA = V.dot(pA, ed);
-  const scr = q => { const d = V.dot(q, ed); return [V.dot(q, ex) / d, V.dot(q, ey) / d, d]; };
   const sx = V.norm(V.add(ex, chn, -V.dot(ex, chn))), sy = V.cross(chn, sx);
-  let best = null; const NB = 60;
+  let best = null; const NB = 60, X = flPX, Y = flPY, Z = flPZ, e0 = ed[0], e1 = ed[1], e2 = ed[2];
   for (const a of [0.3, 0.6, 1.0, 1.5]) for (const b of [0.3, 0.6, 1.0, 1.4]) for (let j = 0; j < 12; j++) for (const kk of [0, 0.6, 1.2, 2]){
     const ps = TAU * j / 12, T1 = V.norm(V.add(chn, V.add(V.mul(sx, Math.cos(ps)), sy, Math.sin(ps)), -kk));     // 的へは、横から切りこむ
-    const B1 = V.add(pA, tA, a * Lb), B2 = V.add(P1, T1, -b * Lb), pts = [];
-    for (let i = 0; i <= NB; i++){ const u = i / NB, w = 1 - u; pts.push([0, 1, 2].map(k => w * w * w * pA[k] + 3 * w * w * u * B1[k] + 3 * w * u * u * B2[k] + u * u * u * P1[k])); }
-    let arc = 0, off = 0, grow = 0, L = 0, rMin = 1e9, prev = scr(pts[0]);
-    for (let i = 1; i <= NB; i++){ const q = scr(pts[i]); arc += Math.hypot(q[0] - prev[0], q[1] - prev[1]); prev = q; L += V.len(V.add(pts[i], pts[i - 1], -1));
-      off += Math.max(0, Math.abs(q[0]) - lim[0] * 0.88) + Math.max(0, Math.abs(q[1]) - lim[1] * 0.85); grow = Math.max(grow, dA / q[2] - 1);
-      if (i < NB){ const A = pts[i - 1], B = pts[i], C = pts[i + 1], ab = V.len(V.add(B, A, -1)), bc = V.len(V.add(C, B, -1)), ca = V.len(V.add(A, C, -1)), ar = V.len(V.cross(V.add(B, A, -1), V.add(C, A, -1))); if (ar > 1e-12) rMin = Math.min(rMin, ab * bc * ca / (2 * ar)); } }
+    const B1 = V.add(pA, tA, a * Lb), B2 = V.add(P1, T1, -b * Lb);
+    for (let i = 0; i <= NB; i++){ const u = i / NB, w = 1 - u, c0 = w * w * w, c1 = 3 * w * w * u, c2 = 3 * w * u * u, c3 = u * u * u;
+      X[i] = c0 * pA[0] + c1 * B1[0] + c2 * B2[0] + c3 * P1[0]; Y[i] = c0 * pA[1] + c1 * B1[1] + c2 * B2[1] + c3 * P1[1]; Z[i] = c0 * pA[2] + c1 * B1[2] + c2 * B2[2] + c3 * P1[2]; }
+    let arc = 0, off = 0, grow = 0, L = 0, rMin = 1e9;
+    let d = X[0] * e0 + Y[0] * e1 + Z[0] * e2, px = (X[0] * ex[0] + Y[0] * ex[1] + Z[0] * ex[2]) / d, py = (X[0] * ey[0] + Y[0] * ey[1] + Z[0] * ey[2]) / d;
+    for (let i = 1; i <= NB; i++){
+      d = X[i] * e0 + Y[i] * e1 + Z[i] * e2; const qx = (X[i] * ex[0] + Y[i] * ex[1] + Z[i] * ex[2]) / d, qy = (X[i] * ey[0] + Y[i] * ey[1] + Z[i] * ey[2]) / d;
+      arc += flHyp(qx - px, qy - py, 0); px = qx; py = qy; L += flHyp(X[i] - X[i - 1], Y[i] - Y[i - 1], Z[i] - Z[i - 1]);
+      off += Math.max(0, Math.abs(qx) - lim[0] * 0.88) + Math.max(0, Math.abs(qy) - lim[1] * 0.85); grow = Math.max(grow, dA / d - 1);
+      if (i < NB){      // 3 点を通る円の半径（曲がりの半径）
+        const abx = X[i] - X[i - 1], aby = Y[i] - Y[i - 1], abz = Z[i] - Z[i - 1], acx = X[i + 1] - X[i - 1], acy = Y[i + 1] - Y[i - 1], acz = Z[i + 1] - Z[i - 1];
+        const ab = flHyp(abx, aby, abz), bc = flHyp(X[i + 1] - X[i], Y[i + 1] - Y[i], Z[i + 1] - Z[i]), ca = flHyp(acx, acy, acz);
+        const ar = flHyp(aby * acz - abz * acy, abz * acx - abx * acz, abx * acy - aby * acx); if (ar > 1e-12) rMin = Math.min(rMin, ab * bc * ca / (2 * ar)); } }
     if (rMin < 0.5 * Lb) continue;
     const sc = Math.min(arc, 1.0) + 0.3 * Math.min(L, 2.4) - 6 * off / NB - 6 * Math.max(0, grow - 0.02) - 0.05 * kk + 0.6 * (1 - Math.abs(V.dot(T1, V.norm(P1))));      // 的へは、なるべく横から（見かけの速さが落ちない）
     if (!best || sc > best.sc) best = { sc, B1, B2, arc, L };
@@ -225,6 +233,7 @@ function flLoopSpeed(lp, sA, Ll, Lpost){
 // 竜の輪の計画：輪は、ねじの形（らせん 1 巻き）。画面に向いた円を 1 周しながら、少しずつ奥へ進む（輪の間にカメラへ近づかず、大きさは増えない）。
 //   入る向き tA は、元の道すじの向きのまま（体の向き＝進む向き）。らせんの軸 h は、tA と角 (90°−β) をなす向きのうち、いちばん視線に沿うもの。
 //   場所（道のりの 6〜46%）・半径 R・ねじの傾き β・回る向きを並べて、画面の中に収まり、輪が正面に見え、奥へ進みすぎないものを選ぶ
+const FL_HS = new Float64Array(33).map((_, m) => Math.sin(TAU * m / 32)), FL_HC = new Float64Array(33).map((_, m) => Math.cos(TAU * m / 32));      // 輪の上の 32 点の sin・cos
 function flLoopPlan(P0, B1, B2, P1, Lb, o){
   const V = flV, NB = 600, pts = [], cum = [0];
   const bz = u => { const a = 1 - u; return [0, 1, 2].map(i => a * a * a * P0[i] + 3 * a * a * u * B1[i] + 3 * a * u * u * B2[i] + u * u * u * P1[i]); };
@@ -233,15 +242,17 @@ function flLoopPlan(P0, B1, B2, P1, Lb, o){
   const at = s => { let i = 1; while (i < NB && cum[i] < s) i++; const w = (s - cum[i - 1]) / (cum[i] - cum[i - 1] || 1); return { p: V.add(pts[i - 1], V.add(pts[i], pts[i - 1], -1), w), t: V.norm(V.add(pts[i], pts[i - 1], -1)) }; };
   const scr = q => { const d = V.dot(q, ed); return [V.dot(q, ex) / d, V.dot(q, ey) / d, d]; };
   let best = null;
-  const ta = FL_LOOP_T[0], tb = FL_LOOP_T[1], D1 = V.dot(P1, ed);
+  const ta = FL_LOOP_T[0], tb = FL_LOOP_T[1], D1 = V.dot(P1, ed), atC = new Map();
   for (let f = 0.06; f <= 0.47; f += 0.05) for (const Rk of [0.3, 0.36, 0.42, 0.5]) for (const tb0 of [0.05, 0.1, 0.16, 0.24, 0.34, 0.46, 0.6, 0.8]) for (const sg of [-1, 1]){
-    const R = Rk * Lb, sA = f * Lbase, A = at(sA), tA = A.t, pA = A.p, sa = scr(pA), cb = 1 / Math.sqrt(1 + tb0 * tb0), sb = tb0 * cb;
+    const R = Rk * Lb, sA = f * Lbase, A = atC.get(f) || atC.set(f, at(sA)).get(f), tA = A.t, pA = A.p, sa = scr(pA), cb = 1 / Math.sqrt(1 + tb0 * tb0), sb = tb0 * cb;
     let w = V.add(ed, tA, -V.dot(ed, tA)); if (V.len(w) < 1e-3) continue; w = V.norm(w);
     const h = V.norm(V.add(V.mul(tA, sb), w, cb)), tS = V.norm(V.add(tA, h, -V.dot(tA, h))), nS = V.mul(V.cross(h, tS), sg), Ll = TAU * R / cb;
     const hel = th => V.add(V.add(V.add(pA, tS, R * Math.sin(th)), nS, R * (1 - Math.cos(th))), h, R * th * tb0);
     let off = 0, grow = 0;
-    for (let m = 1; m <= 32; m++){ const q = hel(TAU * m / 32), s = scr(q);
-      off += Math.max(0, Math.abs(s[0]) - lim[0] * 0.8) + Math.max(0, Math.abs(s[1]) - lim[1] * 0.8); grow = Math.max(grow, sa[2] / s[2] - 1); }
+    for (let m = 1; m <= 32; m++){ const th = TAU * m / 32, ka = R * FL_HS[m], kb = R * (1 - FL_HC[m]), kc = R * th * tb0;      // hel(th) を、配列を作らずに
+      const qx = ((pA[0] + tS[0] * ka) + nS[0] * kb) + h[0] * kc, qy = ((pA[1] + tS[1] * ka) + nS[1] * kb) + h[1] * kc, qz = ((pA[2] + tS[2] * ka) + nS[2] * kb) + h[2] * kc;
+      const d = qx * ed[0] + qy * ed[1] + qz * ed[2], s0 = (qx * ex[0] + qy * ex[1] + qz * ex[2]) / d, s1 = (qx * ey[0] + qy * ey[1] + qz * ey[2]) / d;
+      off += Math.max(0, Math.abs(s0) - lim[0] * 0.8) + Math.max(0, Math.abs(s1) - lim[1] * 0.8); grow = Math.max(grow, sa[2] / d - 1); }
     const pE = hel(TAU), dE = V.dot(pE, ed), face = Math.abs(V.dot(h, V.norm(V.add(pA, nS, R)))), csz = R / V.dot(V.add(pA, nS, R), ed);
     const sE = scr(pE), s1 = scr(P1), lead = Math.hypot(sE[0] - s1[0], sE[1] - s1[1]);
     const sc = -8 * off / 32 - 20 * Math.max(0, grow - 0.01) + 1.0 * face + 1.2 * Math.min(csz, 0.28) - 0.4 * Math.max(0, sa[0] * sa[0] + sa[1] * sa[1] - 0.04) - 0.4 * f
