@@ -8,7 +8,7 @@
 //   norm     そろえた文（全角半角をそろえ、空白と記号をのぞく。80 字まで）。
 //   seed     norm から作る 0〜2^32-1 の数（同じ詠唱なら同じ数）。
 //   element  fire / ice / thunder / wind / water / earth / light / dark、見つからなければ null。
-//   form     dragon / serpent / bird / wolf / fish / swarm / blade / orb、見つからなければ null。
+//   form     dragon / serpent / bird / wolf / fish / swarm / arrow / bullet / blade / orb、見つからなければ null。
 //   motion   homing / serpentine / spiral / orbit / zigzag / charge、見つからなければ null。
 //   speed    -1（ゆっくり）／0／1（速い）。
 //   ordered  「姿・属性のことば」が、すべて「動き・速さのことば」より前にあれば true（動き・速さのことばがなければ true）。
