@@ -247,10 +247,11 @@ function drawCircles(t, spinUp){
       scale += 0.05 * Math.exp(-x * 12);
     }
     if (c.burst){                                       // 弾が通り抜ける：ごく短い間だけ明るく、広がって消える
-      const x = t - c.burst, b = x / 0.45; if (b >= 1) continue;
+      const x = t - c.burst, b = x / (c.soft ? 0.26 : 0.45); if (b >= 1) continue;
       const k = Math.exp(-x * 18);
       scale = 1 + b * 0.9; alpha = (1 - b) * (1 - b);
       L.lum = 66 + 14 * k; L.sat = 100 - 20 * k; L.gain = 1.2 + 0.4 * k; L.wide = 1.2 + 0.8 * k; L.halo = 0.12 + 0.16 * k;
+      if (c.soft){ const f = Math.exp(-x * 22); alpha = (1 - b) * (1 - b) * (0.55 + 0.45 * f); L.halo = 0.12 + 0.42 * f; L.gain = 1.2 + 0.55 * f; L.sat = 100; L.lum = 62 + 8 * f; }     // 詠唱の魔法：割れる光は弱く短く。そのかわり、通りぬけた一瞬だけ、属性の色で強く光る
       if (!c.ignite){ L.open = 1; L.core = 0.62; }
       L.spark = 0; L.under = 0; L.pop = 0;
     }

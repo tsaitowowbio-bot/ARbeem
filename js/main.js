@@ -115,8 +115,10 @@ function beginFire(t){
 }
 function passCircle(i, t){                        // 弾が陣を通り抜ける：陣は割れて、かけらが漂う
   const n = shotN, c = circles[i], [cx, cy, s] = proj(DEPTH[i]), R = RADIUS[i] * s, hue = c.hue != null ? c.hue : HUE[i]; c.burst = t; shake += 5;
-  ring(DEPTH[i], 0.2, RADIUS[i] * (n === 1 ? 1.5 : 2.2), 0.5, hue, 0.5, 0.6);
-  burstFromCircle(i, [14, 26, 40][n - 1], 480, 11); debris(cx, cy, R, hue, [4, 6, 8][n - 1]); sndPass(i);
+  c.soft = !!spell;                               // 詠唱の魔法：割れる光は弱く・短く（生き物を見やすく）
+  if (c.soft){ ring(DEPTH[i], 0.2, RADIUS[i] * 1.3, 0.3, hue, 0.5, 0.3); burstFromCircle(i, [6, 10, 16][n - 1], 420, 8); debris(cx, cy, R, hue, [3, 4, 5][n - 1]); }
+  else { ring(DEPTH[i], 0.2, RADIUS[i] * (n === 1 ? 1.5 : 2.2), 0.5, hue, 0.5, 0.6); burstFromCircle(i, [14, 26, 40][n - 1], 480, 11); debris(cx, cy, R, hue, [4, 6, 8][n - 1]); }
+  sndPass(i);
   if (n === 3){ echoRing(i, DEPTH[i], R, R * 2.0, 0.6, 6); lightRays(DEPTH[i], R * 1.8, 10, 0.45, hue, i % 2 ? -0.8 : 0.8); stars(cx, cy, 8, 420, 14); }
 }
 let lastRing = 0, beamTail = 0, flyDur = 0.5;
@@ -143,7 +145,8 @@ function onImpact(t){                             // 着弾
   phase = 'cool'; tPhase = t; bulletZ = Z1; sndImpact(n); backdropEvent('impact', n);
   const got = judge(t), hue = spell ? castHue : 200;
   if (spell) creatureEnd(got.length > 0, t);
-  if (!got.length){                               // はずれ：遠くで、小さく消える
+  if (!got.length){                               // はずれ：遠くで、小さく消える（詠唱の魔法は、止まらずに通りぬけていくので、ここでは何も咲かせない）
+    if (spell) return;
     const [x, y] = proj(Z1); ring(Z1, 0.5, 5 + 2 * n, 0.5, hue, 0.5, 0.5); flare(Z1, m * 0.06, 0.4, hue, 0, 0.7); stars(x, y, 3 + 2 * n, 140, 10, 20);
     return;
   }
@@ -172,6 +175,7 @@ function frame(){
   const real = performance.now() / 1000; let rdt = Math.min(0.05, real - lastReal), wall = Math.min(0.25, real - lastReal); lastReal = real;
   if (self.__step != null){ rdt = wall = self.__step; self.__step = 0; }       // 自動テスト用：時計を手で進める
   let dt = rdt; if (holdLeft > 0){ holdLeft -= rdt; dt = 0; }
+  else dt *= flTempo(clock);                     // 緩急：詠唱の魔法が飛び出した直後などに、演出の時計をなめらかに遅くする
   // コマ落ちが続いたら、描く細かさを 1 段下げる（重い端末でも、なめらかさを優先する）
   if (self.__step == null && phase !== 'idle'){ slowFrames = wall > 0.024 ? slowFrames + 1 : Math.max(0, slowFrames - 2);
     if (slowFrames > 45 && dprCap > 1){ dprCap = Math.max(1, dprCap - 0.5); slowFrames = 0; resize(); } }
