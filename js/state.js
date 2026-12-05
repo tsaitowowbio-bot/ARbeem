@@ -19,5 +19,6 @@ function withDir(dir, fn){ const keep = anchorDir; anchorDir = dir; try { fn(); 
 // 演出の時間は now() で読む。hold(秒) で一瞬止められる（音は止まらない）。
 // performance.now() を直接使うと、止めたときにずれるので使わない。
 let clock = 0, holdLeft = 0;
+let timeScale = 1;      // 演出の進む速さ（見本モードの「速さ」「止める」で変える。ふだんは 1）
 const now = () => clock;
 function hold(sec){ holdLeft = Math.max(holdLeft, sec); }
